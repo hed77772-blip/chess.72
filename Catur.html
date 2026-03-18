@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Chess Master - Responsive Timer Edition</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body { background-color: #121212; color: #fff; font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; overflow: hidden; }
+        #main-menu { position: fixed; inset: 0; background: #1a1a1a; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .menu-card { background: #222; padding: 30px; border: 2px solid #555; border-radius: 15px; text-align: center; width: 380px; box-shadow: 0 10px 40px #000; }
+        #game-area { display: none; flex-direction: column; align-items: center; }
+        #myBoard { width: 500px; border: 5px solid #333; margin-bottom: 15px; position: relative; border-radius: 4px; }
+        
+        /* Outline Pion Mewah */
+        .piece-417db[data-piece^="w"] { filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000); }
+        .piece-417db[data-piece^="b"] { filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); }
+        
+        .timer-container { width: 500px; display: flex; justify-content: space-between; margin-bottom: 10px; font-family: monospace; font-size: 1.5em; font-weight: bold; }
+        .timer-box { background: #333; padding: 5px 15px; border-radius: 5px; border: 1px solid #555; width: 120px; text-align: center; }
+        .active-timer { border-color: #2ecc71; color: #2ecc71; box-shadow: 0 0 10px rgba(46, 204, 113, 0.3); transition: 0.3s; }
+        
+        .btn-group { display: flex; gap: 8px; margin-top: 10px; width: 500px; }
+        .btn { padding: 12px; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; transition: 0.2s; font-size: 0.9em; flex: 1; }
+        .btn-ai { background: #27ae60; color: #fff; margin-bottom: 10px; width:100%; }
+        .btn-pause { background: #f1c40f; color: #000; }
+        .btn-back { background: #e74c3c; color: #fff; }
+        
+        #pause-overlay, #game-over-overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 5000; flex-direction: column; align-items: center; justify-content: center; border-radius: 4px; }
+        select { width: 100%; padding: 10px; margin: 8px 0; background: #333; color: white; border: 1px solid #444; border-radius: 5px; cursor: pointer; }
+        .hint-dot { width: 16px; height: 16px; background: rgba(255, 255, 255, 0.3); border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; border: 2px solid rgba(255,255,255,0.5); }
+    </style>
+</head>
+<body>
+
+    <div id="main-menu">
+        <div class="menu-card">
+            <h1 style="color:#fff; margin-bottom: 20px;">CHESS MASTER</h1>
+            
+            <label>Pilih Sisi Anda:</label>
+            <select id="user-side">
+                <option value="w">Putih (Jalan Duluan)</option>
+                <option value="b">Hitam (AI Jalan Duluan)</option>
+            </select>
+
+            <label>Kesulitan AI:</label>
+            <select id="set-difficulty">
+                <option value="easy">Easy</option>
+                <option value="normal" selected>Normal</option>
+                <option value="hard">Hard</option>
+            </select>
+
+            <label>Waktu Permainan:</label>
+            <select id="set-time">
+                <option value="600">10 Menit</option>
+                <option value="1200">20 Menit</option>
+                <option value="1800">30 Menit</option>
+            </select>
+
+            <div style="margin-top: 25px;">
+                <button class="btn btn-ai" onclick="initGame('ai')">LAWAN AI</button>
+                <button class="btn btn-ai" style="background:#2980b9" onclick="initGame('pvp')">LAWAN TEMAN (PVP)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-area">
+        <div class="timer-container">
+            <div id="timer-b" class="timer-box">--:--</div>
+            <div id="mode-label" style="font-size: 0.7em; color: #aaa; text-transform: uppercase;">MATCH</div>
+            <div id="timer-w" class="timer-box">--:--</div>
+        </div>
+        <div id="myBoard">
+            <div id="pause-overlay"><h1>GAME PAUSED</h1><button class="btn btn-ai" style="width:150px" onclick="togglePause()">RESUME</button></div>
+            <div id="game-over-overlay">
+                <h1 id="win-label">SKAKMAT!</h1>
+                <h2 id="win-subtitle" style="color:#2ecc71">SELAMAT ANDA MENANG!</h2>
+                <button class="btn btn-ai" style="background:#f1c40f; color:#000; width:200px; margin-top:15px;" onclick="location.reload()">KEMBALI KE MENU</button>
+            </div>
+        </div>
+        <div class="control-panel">
+            <div class="btn-group">
+                <button class="btn btn-pause" onclick="togglePause()">PAUSE</button>
+                <button class="btn btn-ai" style="background:#e67e22" onclick="undoMove()">UNDO</button>
+                <button class="btn btn-back" onclick="location.reload()">MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var board, game = new Chess(), isPaused = false, gameMode = 'ai', difficulty = 'normal', userColor = 'w';
+        var timerW, timerB, intervalId, selectedSq = null;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSfx(type) {
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            if (type === 'move') { osc.frequency.setValueAtTime(400, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1); osc.start(); osc.stop(audioCtx.currentTime + 0.1); }
+            if (type === 'capture') { osc.frequency.setValueAtTime(250, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2); osc.start(); osc.stop(audioCtx.currentTime + 0.2); }
+            if (type === 'check') { osc.frequency.setValueAtTime(600, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3); osc.start(); osc.stop(audioCtx.currentTime + 0.3); }
+            if (type === 'win') { osc.frequency.setValueAtTime(523, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5); osc.start(); osc.stop(audioCtx.currentTime + 0.5); }
+        }
+
+        function formatTime(s) {
+            return Math.floor(s/60) + ":" + (s%60).toString().padStart(2, '0');
+        }
+
+        function initGame(mode) {
+            gameMode = mode; 
+            difficulty = $('#set-difficulty').val();
+            userColor = $('#user-side').val();
+            
+            let selectedTime = parseInt($('#set-time').val()); 
+            timerW = selectedTime; 
+            timerB = selectedTime;
+            
+            $('#main-menu').hide(); 
+            $('#game-area').css('display', 'flex');
+            $('#mode-label').text(mode === 'ai' ? "VS AI (" + difficulty.toUpperCase() + ")" : "PVP MODE");
+
+            $('#timer-w').text(formatTime(timerW));
+            $('#timer-b').text(formatTime(timerB));
+
+            board = ChessBoard('myBoard', { 
+                position: 'start', 
+                orientation: (userColor === 'w' ? 'white' : 'black'),
+                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png' 
+            });
+
+            startClock();
+            if (gameMode === 'ai' && userColor === 'b') setTimeout(aiMove, 1000);
+        }
+
+        function evaluateBoard(game) {
+            const weights = { p: 10, n: 30, b: 30, r: 50, q: 90, k: 900 };
+            let score = 0;
+            game.board().forEach(row => row.forEach(p => { if(p) score += (p.color === 'w' ? 1 : -1) * weights[p.type]; }));
+            return score;
+        }
+
+        function minimax(game, depth, isMax) {
+            if (depth === 0 || game.game_over()) return evaluateBoard(game);
+            let moves = game.moves();
+            let bestScore = isMax ? -10000 : 10000;
+            for (let m of moves) {
+                game.move(m);
+                let score = minimax(game, depth - 1, !isMax);
+                game.undo();
+                bestScore = isMax ? Math.max(bestScore, score) : Math.min(bestScore, score);
+            }
+            return bestScore;
+        }
+
+        function aiMove() {
+            if (isPaused || game.game_over()) return;
+            const moves = game.moves();
+            if (moves.length === 0) return;
+
+            let choice;
+            if (difficulty === 'easy') {
+                choice = moves[Math.floor(Math.random() * moves.length)];
+            } else {
+                let d = difficulty === 'normal' ? 1 : 2;
+                let bestMove = null;
+                let bestVal = (game.turn() === 'w' ? -10000 : 10000);
+                for (let m of moves) {
+                    game.move(m);
+                    let val = minimax(game, d, game.turn() === 'b');
+                    game.undo();
+                    if (game.turn() === 'w' ? val > bestVal : val < bestVal) { bestVal = val; bestMove = m; }
+                }
+                choice = bestMove || moves[0];
+            }
+
+            let m = game.move(choice);
+            board.position(game.fen());
+            m.flags.includes('c') ? playSfx('capture') : playSfx('move');
+            checkEnd();
+        }
+
+        function startClock() {
+            clearInterval(intervalId);
+            intervalId = setInterval(() => {
+                if (isPaused || game.game_over()) return;
+                
+                // Logika Timer Berdasarkan Giliran (w = putih, b = hitam)
+                if (game.turn() === 'w') {
+                    timerW--;
+                    $('#timer-w').addClass('active-timer');
+                    $('#timer-b').removeClass('active-timer');
+                } else {
+                    timerB--;
+                    $('#timer-b').addClass('active-timer');
+                    $('#timer-w').removeClass('active-timer');
+                }
+                
+                $('#timer-w').text(formatTime(timerW));
+                $('#timer-b').text(formatTime(timerB));
+                
+                if (timerW <= 0 || timerB <= 0) endGame("WAKTU HABIS!");
+            }, 1000);
+        }
+
+        function onSquareClick(sq) {
+            if (isPaused || game.game_over()) return;
+            if (gameMode === 'ai' && game.turn() !== userColor) return;
+
+            if (selectedSq === null) {
+                let p = game.get(sq);
+                if (p && p.color === game.turn()) {
+                    selectedSq = sq;
+                    $('.hint-dot').remove();
+                    game.moves({square: sq, verbose: true}).forEach(m => $('.square-' + m.to).append('<div class="hint-dot"></div>'));
+                }
+            } else {
+                let m = game.move({ from: selectedSq, to: sq, promotion: 'q' });
+                board.position(game.fen()); selectedSq = null; $('.hint-dot').remove();
+                if (m) {
+                    m.flags.includes('c') ? playSfx('capture') : playSfx('move');
+                    if (!checkEnd() && gameMode === 'ai') setTimeout(aiMove, 600);
+                }
+            }
+        }
+
+        function checkEnd() {
+            if (game.in_checkmate()) {
+                let userWon = (gameMode === 'ai' && game.turn() !== userColor) || gameMode === 'pvp';
+                if (userWon) { confetti(); playSfx('win'); $('#win-subtitle').text("SELAMAT ANDA MENANG!"); }
+                else { $('#win-subtitle').text("AI MENANG!").css('color', 'red'); }
+                endGame("SKAKMAT!"); return true;
+            }
+            if (game.in_check()) playSfx('check');
+            return false;
+        }
+
+        function togglePause() { isPaused = !isPaused; $('#pause-overlay').toggle(); }
+        
+        function undoMove() { 
+            if (game.history().length > 0) { 
+                game.undo(); 
+                if(gameMode === 'ai') game.undo(); 
+                board.position(game.fen()); 
+                // Reset tampilan aktif timer setelah undo
+                $('#timer-w').toggleClass('active-timer', game.turn() === 'w');
+                $('#timer-b').toggleClass('active-timer', game.turn() === 'b');
+            } 
+        }
+
+        function endGame(msg) { clearInterval(intervalId); $('#win-label').text(msg); $('#game-over-overlay').css('display', 'flex'); }
+        $(document).on('click', '.square-55d63', function() { onSquareClick($(this).attr('data-square')); });
+    </script>
+</body>
+</html>
